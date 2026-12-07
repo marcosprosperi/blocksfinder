@@ -18,11 +18,26 @@ interface Sam {
 
 let loading: Promise<Sam> | null = null;
 
+/** Error con el paso en que falló la IA, para mostrarlo en pantalla. */
+export class AiError extends Error {
+  constructor(step: string, cause: unknown) {
+    super(`${step}: ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
+}
+
+async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    throw e instanceof AiError ? e : new AiError(name, e);
+  }
+}
+
 export function loadSam(onProgress?: (msg: string) => void): Promise<Sam> {
   if (!loading) {
     loading = (async () => {
       onProgress?.('Cargando la IA…');
-      const t = await import('@huggingface/transformers');
+      const t = await step('cargar la librería', () => import('@huggingface/transformers'));
       t.env.allowLocalModels = false;
       // El motor (onnxruntime-web) se baja de jsDelivr: transformers.js lo hace
       // solo cuando no se le indica otra ubicación.
@@ -35,8 +50,10 @@ export function loadSam(onProgress?: (msg: string) => void): Promise<Sam> {
         }
       };
       const [model, processor] = await Promise.all([
-        t.SamModel.from_pretrained(MODEL_ID, { dtype: 'q8', device: 'wasm', progress_callback: progress }),
-        t.AutoProcessor.from_pretrained(MODEL_ID, { progress_callback: progress }),
+        step('bajar el modelo', () =>
+          t.SamModel.from_pretrained(MODEL_ID, { dtype: 'q8', device: 'wasm', progress_callback: progress }),
+        ),
+        step('bajar el procesador', () => t.AutoProcessor.from_pretrained(MODEL_ID, { progress_callback: progress })),
       ]);
       return { model, processor, RawImage: t.RawImage };
     })().catch((e) => {
@@ -74,8 +91,8 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
     rgb[i * 3 + 2] = px[i * 4 + 2];
   }
   const image = new sam.RawImage(rgb, W, H, 3);
-  const inputs = await sam.processor(image);
-  const embeddings = await sam.model.get_image_embeddings(inputs);
+  const inputs: any = await step('preparar la foto', () => sam.processor(image));
+  const embeddings: any = await step('analizar la foto', () => sam.model.get_image_embeddings(inputs));
 
   const segmentAt = async (x: number, y: number) => {
     const input_points = sam.processor.reshape_input_points(
@@ -93,7 +110,7 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
   let n = 0;
   for (const c of big) {
     ctx.onProgress?.(`Separando piezas juntas con IA… (${++n} de ${big.size})`);
-    result.push(...(await splitOne(c, ctx, segmentAt)));
+    result.push(...(await step('separar piezas', () => splitOne(c, ctx, segmentAt))));
   }
   return result;
 }

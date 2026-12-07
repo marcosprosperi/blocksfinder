@@ -61,7 +61,12 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
         onProgress: (msg) => !cancelled && setProgress(msg),
         onAiError: (err) => {
           console.error(err);
-          if (!cancelled) setAiError('No se pudo usar la IA (¿sin conexión?). Se muestran las piezas encontradas sin ella.');
+          if (!cancelled)
+            setAiError(
+              `No se pudo usar la IA, se muestran las piezas encontradas sin ella. Detalle: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
         },
       });
       if (cancelled) return;
