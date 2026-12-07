@@ -22,7 +22,7 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [img, setImg] = useState<ImageBitmap | null>(null);
   const [imgUrl, setImgUrl] = useState<string>('');
-  const [threshold, setThreshold] = useState(40);
+  const [threshold, setThreshold] = useState(20);
   const [busy, setBusy] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [dupWarning, setDupWarning] = useState(false);
@@ -158,8 +158,8 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
           <label className="slider">
             Sensibilidad
             <input
-              type="range" min={20} max={80} step={2} value={100 - threshold}
-              onChange={(e) => setThreshold(100 - Number(e.target.value))}
+              type="range" min={0} max={25} step={1} value={35 - threshold}
+              onChange={(e) => setThreshold(35 - Number(e.target.value))}
             />
           </label>
           <p className="hint">
