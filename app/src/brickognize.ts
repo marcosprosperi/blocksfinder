@@ -8,7 +8,7 @@ export interface Candidate {
   score: number; // 0-1
 }
 
-// En Cloudflare Pages se usa el intermediario de functions/api/identify.js.
+// En Cloudflare se usa el intermediario de worker/index.js.
 // Si no está (por ejemplo, en desarrollo local), se llama directo a Brickognize.
 const PROXY = '/api/identify';
 const DIRECT = 'https://api.brickognize.com/predict/parts/';

@@ -41,5 +41,5 @@ Vienen de estos paquetes comprados en Amazon (ASIN):
 
 Página web (Vite + React + TypeScript) para usar desde el celu: separa las
 piezas de una foto, las identifica con Brickognize, arma el inventario y lo
-exporta para Rebrickable. Se publica en **Cloudflare Pages** (el repo es
-privado). Ver `app/README.md`.
+exporta para Rebrickable. Se publica en **Cloudflare Workers** con archivos
+estáticos (`app/wrangler.jsonc`; el repo es privado). Ver `app/README.md`.

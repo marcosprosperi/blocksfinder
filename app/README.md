@@ -11,7 +11,7 @@ suma al inventario. El inventario se puede exportar para
 | Parte | Dónde |
 |---|---|
 | Separar piezas (sin IA, en el celu) | `src/segment.ts` |
-| Identificar con Brickognize | `src/brickognize.ts` + intermediario `functions/api/identify.js` |
+| Identificar con Brickognize | `src/brickognize.ts` + intermediario `worker/index.js` |
 | Inventario guardado en el navegador (IndexedDB) | `src/db.ts` |
 | Exportar / importar CSV | `src/csv.ts` |
 | Aviso de foto repetida | `src/photoHash.ts` |
@@ -28,18 +28,21 @@ npm install
 npm run dev
 ```
 
-## Publicar en Cloudflare Pages (una sola vez)
+## Publicación en Cloudflare (Workers)
 
-1. Entrar a https://dash.cloudflare.com → **Workers & Pages** → **Create** →
-   pestaña **Pages** → **Connect to Git**.
-2. Autorizar GitHub y elegir el repo `blocksfinder`.
-3. Configuración del build:
-   - **Production branch**: la rama donde esté la app (por ahora `claude/trusting-darwin-4s03av`; si después se pasa a `main`, cambiarla).
-   - **Framework preset**: Vite (o "None")
-   - **Root directory**: `app`
-   - **Build command**: `npm run build`
-   - **Build output directory**: `dist`
-4. **Save and Deploy**. Queda en una dirección `https://<nombre>.pages.dev`.
-5. En el celu, abrir esa dirección y elegir **Agregar a pantalla de inicio**.
+La app se publica como un **Worker con archivos estáticos** (`wrangler.jsonc`):
+el Worker sirve la carpeta `dist` y atiende `/api/identify`, que reenvía las
+fotos a Brickognize.
 
-Cada cambio que se suba a esa rama se publica solo.
+Configuración en Cloudflare (proyecto conectado al repo de GitHub):
+
+- **Root directory**: `/app`
+- **Build command**: `npm run build`
+- **Deploy command**: `npx wrangler deploy`
+- El campo `name` de `wrangler.jsonc` tiene que ser igual al nombre del Worker en Cloudflare.
+
+Cada cambio que se suba a la rama configurada se publica solo. En el celu,
+abrir la dirección `https://<nombre>.<cuenta>.workers.dev` y elegir
+**Agregar a pantalla de inicio**.
+
+Para probar localmente igual que en Cloudflare: `npm run build && npx wrangler dev`.

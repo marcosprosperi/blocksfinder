@@ -1,0 +1,11 @@
+{
+  // "name" tiene que coincidir con el nombre del Worker en Cloudflare.
+  "name": "blocksfinder",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}
