@@ -5,6 +5,7 @@
 // 4. Cada mancha conectada es una pieza; se recorta de la foto original.
 
 import { nearestColor, rgbToLab, type PieceColor } from './colors';
+import { splitClusters } from './sam';
 
 export interface Detection {
   id: string;
@@ -21,6 +22,11 @@ export interface Detection {
 export interface SegmentOptions {
   /** Diferencia de color mínima con el fondo. Más bajo = más sensible. */
   threshold: number;
+  /** Separar con IA (SAM) las manchas que parecen varias piezas juntas. */
+  ai?: boolean;
+  onProgress?: (msg: string) => void;
+  /** Se llama si la IA falla; se sigue sin ella. */
+  onAiError?: (err: unknown) => void;
 }
 
 const WORK_SIZE = 1000; // lado mayor de la imagen de trabajo
@@ -69,14 +75,24 @@ export async function segment(img: ImageBitmap, opts: SegmentOptions): Promise<D
   const comps = mergeNearby(components(mask, W, H), mask, W, H, px);
   const minArea = 0.0005 * N;
   const maxSide = 0.6 * Math.max(W, H);
+  let kept = comps.filter(
+    (c) =>
+      c.area >= minArea &&
+      // Lo que toca el borde suele ser otra cosa (teclado, caja, mesa).
+      !(c.x0 <= 1 || c.y0 <= 1 || c.x1 >= W - 2 || c.y1 >= H - 2) &&
+      Math.max(c.x1 - c.x0, c.y1 - c.y0) <= maxSide,
+  );
+  if (opts.ai) {
+    try {
+      kept = await splitClusters(kept, { px, W, H, minArea, makeComponent, onProgress: opts.onProgress });
+    } catch (err) {
+      opts.onAiError?.(err);
+    }
+  }
+
   const out: Detection[] = [];
   let k = 0;
-  for (const c of comps) {
-    if (c.area < minArea) continue;
-    // Lo que toca el borde suele ser otra cosa (teclado, caja, mesa).
-    if (c.x0 <= 1 || c.y0 <= 1 || c.x1 >= W - 2 || c.y1 >= H - 2) continue;
-    if (Math.max(c.x1 - c.x0, c.y1 - c.y0) > maxSide) continue;
-
+  for (const c of kept) {
     const pad = 8;
     const x = Math.max(0, Math.floor((c.x0 - pad) / scale));
     const y = Math.max(0, Math.floor((c.y0 - pad) / scale));
@@ -249,14 +265,14 @@ function similarColor(p: [number, number, number], q: [number, number, number]):
   return dh < 25;
 }
 
-interface Component {
+export interface Component {
   area: number;
   pixels: number[];
   x0: number; y0: number; x1: number; y1: number;
   medianRgb(px: Uint8ClampedArray): [number, number, number];
 }
 
-function makeComponent(pixels: number[], W: number): Component {
+export function makeComponent(pixels: number[], W: number): Component {
   let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
   for (const i of pixels) {
     const x = i % W, y = (i / W) | 0;

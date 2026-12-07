@@ -66,7 +66,7 @@ input, select { min-width: 0; }
 .slider { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .slider input { flex: 1; }
 
-.reviews, .items { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.reviews, .items { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .reviews li, .items li {
   background: var(--card); border-radius: 10px; padding: 10px; display: flex; gap: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -95,3 +95,42 @@ input, select { min-width: 0; }
 .export section { background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
 .export h2 { font-size: 1rem; margin: 0 0 6px; }
 .export p { margin: 0 0 10px; font-size: 0.92rem; }
+
+/* Elegir foto */
+.pick { display: flex; gap: 8px; }
+.pick .big { flex: 1; margin: 8px 0; padding: 12px 8px; font-size: 1rem; }
+.progress {
+  background: #e0e7ff; color: #3730a3; padding: 8px 10px; border-radius: 8px; font-size: 0.9rem;
+}
+
+/* Pantallas chicas */
+.fields .row { flex-wrap: wrap; }
+.fields .row > input:not(.qty):not(.part) { flex: 1 1 8em; }
+.fields .row > select { flex: 1 1 7em; }
+.fields select, .fields input { width: 100%; }
+.fields .qty, .editor .qty { width: 4.5em; flex: 0 0 4.5em; }
+.fields .part { flex: 0 0 6.5em; width: 6.5em; }
+select { text-overflow: ellipsis; }
+.info .row { flex-wrap: wrap; }
+.info strong { overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  main { padding: 10px 8px 96px; }
+  .reviews li, .items li { padding: 8px; gap: 8px; }
+  .thumbs { flex-basis: 60px; }
+  .thumbs img { width: 60px; height: 60px; }
+  .thumbs img.ref { width: 40px; height: 40px; }
+  .noimg { width: 60px; height: 60px; }
+  .pick { flex-direction: column; gap: 0; }
+  .pick .big { margin: 4px 0; }
+}
+
+/* Instalar */
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.install { background: var(--yellow); color: var(--accent); border: 0; font-weight: 600; padding: 6px 12px; }
+.install-help {
+  background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; font-size: 0.92rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.install-help p { margin: 0 0 8px; }
+.fields .check input, .check input { width: auto; flex: 0 0 auto; }
+.check { justify-content: flex-start; }

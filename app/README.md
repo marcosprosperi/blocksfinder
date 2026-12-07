@@ -10,11 +10,13 @@ suma al inventario. El inventario se puede exportar para
 
 | Parte | Dónde |
 |---|---|
-| Separar piezas (sin IA, en el celu) | `src/segment.ts` |
+| Separar piezas (en el celu) | `src/segment.ts` |
+| Separar con IA las piezas que se tocan (SlimSAM con transformers.js, en el celu) | `src/sam.ts` |
 | Identificar con Brickognize | `src/brickognize.ts` + intermediario `worker/index.js` |
 | Inventario guardado en el navegador (IndexedDB) | `src/db.ts` |
 | Exportar / importar CSV | `src/csv.ts` |
 | Aviso de foto repetida | `src/photoHash.ts` |
+| Botón Instalar + service worker | `src/Install.tsx`, `public/sw.js` |
 | Pantallas | `src/Scan.tsx`, `src/Inventory.tsx`, `src/Export.tsx` |
 
 El inventario vive **en el navegador del celu**. Para tener copia, exportá
@@ -46,3 +48,11 @@ abrir la dirección `https://<nombre>.<cuenta>.workers.dev` y elegir
 **Agregar a pantalla de inicio**.
 
 Para probar localmente igual que en Cloudflare: `npm run build && npx wrangler dev`.
+
+## IA para piezas que se tocan
+
+`src/sam.ts` usa SlimSAM (`Xenova/slimsam-77-uniform`) en el navegador. El
+modelo se baja de Hugging Face la primera vez y queda guardado en el celu. El
+motor (onnxruntime-web) se baja de jsDelivr: sus `.wasm` superan los 25 MB que
+acepta Cloudflare por archivo, por eso `vite.config.ts` los saca del build. Si
+la IA falla, la app sigue con la separación normal.

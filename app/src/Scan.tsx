@@ -19,7 +19,11 @@ interface Review {
 }
 
 export default function Scan({ onSaved }: { onSaved: () => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [ai, setAi] = useState(() => localStorage.getItem('blocksfinder.ai') !== '0');
+  const [progress, setProgress] = useState('');
+  const [aiError, setAiError] = useState('');
   const [img, setImg] = useState<ImageBitmap | null>(null);
   const [imgUrl, setImgUrl] = useState<string>('');
   const [threshold, setThreshold] = useState(20);
@@ -49,9 +53,20 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
     let cancelled = false;
     setBusy(true);
     const t = setTimeout(async () => {
-      const dets = await segment(img, { threshold });
+      setAiError('');
+      setProgress('Buscando piezas…');
+      const dets = await segment(img, {
+        threshold,
+        ai,
+        onProgress: (msg) => !cancelled && setProgress(msg),
+        onAiError: (err) => {
+          console.error(err);
+          if (!cancelled) setAiError('No se pudo usar la IA (¿sin conexión?). Se muestran las piezas encontradas sin ella.');
+        },
+      });
       if (cancelled) return;
       setBusy(false);
+      setProgress('');
       setReviews(
         dets.map((det) => ({
           det, include: true, status: 'loading', candidates: [],
@@ -79,7 +94,7 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [img, threshold]);
+  }, [img, threshold, ai]);
 
   function update(id: string, patch: Partial<Review>) {
     setReviews((rs) => rs.map((r) => (r.det.id === id ? { ...r, ...patch } : r)));
@@ -119,12 +134,31 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
   return (
     <div className="scan">
       <input
-        ref={inputRef} type="file" accept="image/*" capture="environment" hidden
+        ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
         onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
       />
-      <button className="primary big" onClick={() => inputRef.current?.click()}>
-        📷 {img ? 'Sacar otra foto' : 'Sacar foto'}
-      </button>
+      <input
+        ref={galleryRef} type="file" accept="image/*" hidden
+        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }}
+      />
+      <div className="pick">
+        <button className="primary big" onClick={() => cameraRef.current?.click()}>
+          📷 {img ? 'Otra foto' : 'Sacar foto'}
+        </button>
+        <button className="big" onClick={() => galleryRef.current?.click()}>
+          🖼️ Elegir de la galería
+        </button>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox" checked={ai}
+          onChange={(e) => {
+            setAi(e.target.checked);
+            localStorage.setItem('blocksfinder.ai', e.target.checked ? '1' : '0');
+          }}
+        />
+        Separar con IA las piezas que se tocan (la primera vez baja el modelo de IA)
+      </label>
       {!img && (
         <p className="hint">
           Poné las piezas separadas sobre un fondo liso, con buena luz, y que no se toquen entre sí.
@@ -162,10 +196,14 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
               onChange={(e) => setThreshold(35 - Number(e.target.value))}
             />
           </label>
-          <p className="hint">
-            {busy ? 'Buscando piezas…' : `${reviews.length} piezas encontradas.`} Si dos piezas quedaron en un mismo
-            recuadro, separalas y sacá otra foto. Tocá un recuadro para descartarlo.
-          </p>
+          {busy && <p className="progress">{progress || 'Buscando piezas…'}</p>}
+          {aiError && <p className="warn">{aiError}</p>}
+          {!busy && (
+            <p className="hint">
+              {reviews.length} piezas encontradas. Tocá un recuadro para descartarlo. Si dos piezas quedaron en un
+              mismo recuadro, separalas un poco y sacá otra foto.
+            </p>
+          )}
 
           <ul className="reviews">
             {reviews.map((r, i) => (
