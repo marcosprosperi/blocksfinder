@@ -107,13 +107,15 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
   const inputs: any = await step('preparar la foto', () => sam.processor(image));
   const embeddings: any = await step('analizar la foto', () => sam.model.get_image_embeddings(inputs));
 
+  // Las funciones de puntos y máscaras están en el procesador de imágenes interno.
+  const ip = sam.processor.image_processor ?? sam.processor;
   const segmentAt = async (x: number, y: number) => {
-    const input_points = sam.processor.reshape_input_points(
+    const input_points = ip.reshape_input_points(
       [[[x, y]]], inputs.original_sizes, inputs.reshaped_input_sizes,
     );
-    const input_labels = sam.processor.add_input_labels([[1]], input_points);
+    const input_labels = ip.add_input_labels([[1]], input_points);
     const out = await sam.model({ ...embeddings, input_points, input_labels });
-    const masks = await sam.processor.post_process_masks(
+    const masks = await ip.post_process_masks(
       out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes,
     );
     return { data: masks[0].data as Uint8Array, scores: Array.from(out.iou_scores.data as Float32Array) };
