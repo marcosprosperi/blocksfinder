@@ -63,8 +63,6 @@ input, select { min-width: 0; }
 }
 .box.off { border-color: #9ca3af; background: rgba(0, 0, 0, 0.35); }
 .box.off span { background: #9ca3af; }
-.slider { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-.slider input { flex: 1; }
 
 .reviews, .items { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .reviews li, .items li {

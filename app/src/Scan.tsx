@@ -18,6 +18,11 @@ interface Review {
   match: Match;
 }
 
+// Diferencia mínima con el fondo para que un punto cuente como pieza. Medido con
+// fotos reales: más bajo junta piezas por las sombras, más alto pierde las grises
+// claras y parte piezas. 20 anda bien en todas las probadas.
+const THRESHOLD = 20;
+
 export default function Scan({ onSaved }: { onSaved: () => void }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -26,7 +31,6 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
   const [aiError, setAiError] = useState('');
   const [img, setImg] = useState<ImageBitmap | null>(null);
   const [imgUrl, setImgUrl] = useState<string>('');
-  const [threshold, setThreshold] = useState(20);
   const [busy, setBusy] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [dupWarning, setDupWarning] = useState(false);
@@ -56,7 +60,7 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
       setAiError('');
       setProgress('Buscando piezas…');
       const dets = await segment(img, {
-        threshold,
+        threshold: THRESHOLD,
         ai,
         onProgress: (msg) => !cancelled && setProgress(msg),
         onAiError: (err) => {
@@ -99,7 +103,7 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [img, threshold, ai]);
+  }, [img, ai]);
 
   function update(id: string, patch: Partial<Review>) {
     setReviews((rs) => rs.map((r) => (r.det.id === id ? { ...r, ...patch } : r)));
@@ -194,13 +198,6 @@ export default function Scan({ onSaved }: { onSaved: () => void }) {
               </button>
             ))}
           </div>
-          <label className="slider">
-            Sensibilidad
-            <input
-              type="range" min={0} max={25} step={1} value={35 - threshold}
-              onChange={(e) => setThreshold(35 - Number(e.target.value))}
-            />
-          </label>
           {busy && <p className="progress">{progress || 'Buscando piezas…'}</p>}
           {aiError && <p className="warn">{aiError}</p>}
           {!busy && (
