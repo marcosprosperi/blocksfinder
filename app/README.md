@@ -52,7 +52,9 @@ Para probar localmente igual que en Cloudflare: `npm run build && npx wrangler d
 ## IA para piezas que se tocan
 
 `src/sam.ts` usa SlimSAM (`Xenova/slimsam-77-uniform`) en el navegador. El
-modelo se baja de Hugging Face la primera vez y queda guardado en el celu. El
-motor (onnxruntime-web) se baja de jsDelivr: sus `.wasm` superan los 25 MB que
-acepta Cloudflare por archivo, por eso `vite.config.ts` los saca del build. Si
+modelo (Hugging Face) y el motor onnxruntime-web (jsDelivr) se bajan **a través
+del Worker** (`/hf/...` y `/ort/...` en `worker/index.js`), así el celu solo
+habla con este sitio; Cloudflare los guarda en caché. Los `.wasm` del motor
+superan los 25 MB que acepta Cloudflare por archivo estático, por eso
+`vite.config.ts` los saca del build. Si
 la IA falla, la app sigue con la separación normal.

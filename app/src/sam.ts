@@ -39,8 +39,21 @@ export function loadSam(onProgress?: (msg: string) => void): Promise<Sam> {
       onProgress?.('Cargando la IA…');
       const t = await step('cargar la librería', () => import('@huggingface/transformers'));
       t.env.allowLocalModels = false;
-      // El motor (onnxruntime-web) se baja de jsDelivr: transformers.js lo hace
-      // solo cuando no se le indica otra ubicación.
+      // Todo se baja a través de este mismo sitio (worker/index.js), que lo
+      // trae de Hugging Face y jsDelivr: así el celu no depende de llegar a esos
+      // sitios directamente.
+      t.env.remoteHost = `${location.origin}/hf/`;
+      const onnx = t.env.backends.onnx as { versions?: { web?: string }; wasm?: { wasmPaths?: unknown } };
+      const viaWorker = (u: string) =>
+        u.replace(/^https:\/\/cdn\.jsdelivr\.net\/npm\/onnxruntime-web@([^/]+)\/dist\//, `${location.origin}/ort/$1/`);
+      const wp = onnx.wasm?.wasmPaths;
+      if (onnx.wasm && wp && typeof wp === 'object') {
+        onnx.wasm.wasmPaths = Object.fromEntries(
+          Object.entries(wp as Record<string, string>).map(([k, v]) => [k, typeof v === 'string' ? viaWorker(v) : v]),
+        );
+      } else if (onnx.wasm && onnx.versions?.web) {
+        onnx.wasm.wasmPaths = `${location.origin}/ort/${onnx.versions.web}/`;
+      }
       const files = new Map<string, number>();
       const progress = (p: any) => {
         if (p.status === 'progress' && p.total) {
