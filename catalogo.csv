@@ -1,1 +1,19 @@
 id,descripcion,tipo,medidas,color,cantidad,paquete_origen,lego_part_num,lego_nombre,coincidencia,foto,notas
+P001,Eje Technic largo (varias longitudes),eje,varias,"gris claro, rojo, amarillo, negro",,B0BN28363D,3705/3706/3707/3708 (según largo),Technic Axle 4/6/8/12...,parecida,foto de producto del paquete 1 (conversación),Medir largo en studs para asignar número exacto. Los colores de clones no siguen el código de color de LEGO.
+P002,Viga Technic recta gruesa,viga (liftarm),1x15 y otras,"negro, gris oscuro, gris claro",,B0BN28363D,32278 (1x15),Technic Liftarm Thick 1 x 15,exacta,foto de producto del paquete 1 (conversación),"También hay largos más cortos (1x13 41239, 1x11 32525, 1x9 40490, 1x7 32524, 1x5 32316, 1x3 32523): contar por largo."
+P003,Viga Technic en L,viga (liftarm),3x5,"negro, gris claro",,B0BN28363D,32526,Technic Liftarm Thick 3 x 5 L-Shape,exacta,foto de producto del paquete 1 (conversación),
+P004,Viga Technic en L chica,viga (liftarm),2x4,negro,,B0BN28363D,32140,Technic Liftarm Thick 2 x 4 L-Shape,parecida,foto de producto del paquete 1 (conversación),Verificar medidas.
+P005,Viga Technic doblada (forma V),viga (liftarm),4x4 doblada,"gris claro, negro",,B0BN28363D,32348,Technic Liftarm Thick 1 x 7 Bent (4-4),parecida,foto de producto del paquete 1 (conversación),Verificar ángulo y largo.
+P006,Viga doblada larga con ranura central,viga (liftarm),?,negro/gris metalizado,,B0BN28363D,,,parecida,foto de producto del paquete 1 (conversación),No identificada con certeza; necesita foto de cerca de una pieza.
+P007,Viga fina con agujeros en cruz,viga fina (liftarm thin),1x3,gris claro,,B0BN28363D,6632,Technic Liftarm Thin 1 x 3 - Axle Holes,exacta,foto de producto del paquete 1 (conversación),
+P008,Viga en H,viga (liftarm),3x5,"negro, gris oscuro",,B0BN28363D,14720,Technic Liftarm Thick 3 x 5 H-Shape,exacta,foto de producto del paquete 1 (conversación),
+P009,Marco abierto,marco (frame),5x7,"negro, blanco, gris claro",,B0BN28363D,64179,Technic Liftarm Thick 5 x 7 Open Center,exacta,foto de producto del paquete 1 (conversación),
+P010,Pin con fricción,pin,2L,negro,,B0BN28363D,2780,Technic Pin with Friction Ridges,exacta,foto de producto del paquete 1 (conversación),
+P011,Pin sin fricción,pin,2L,gris claro,,B0BN28363D,3673,Technic Pin without Friction Ridges,exacta,foto de producto del paquete 1 (conversación),Puede haber también largos 3L (32556).
+P012,Pin largo con fricción,pin,3L,azul,,B0BN28363D,6558,Technic Pin Long with Friction Ridges,exacta,foto de producto del paquete 1 (conversación),
+P013,Medio buje,buje (bush),1/2,amarillo,,B0BN28363D,32123,Technic Bush 1/2 Smooth,exacta,foto de producto del paquete 1 (conversación),
+P014,Llanta con neumático grande,rueda,~30mm,"llanta amarilla, goma negra",,B0BN28363D,56145 + 44309,Wheel 30.4 x 20 + Tire 43.2 x 22,parecida,foto de producto del paquete 1 (conversación),Verificar diámetros.
+P015,Llanta con neumático chico,rueda,~30mm,"llanta blanca, goma negra",,B0BN28363D,56904 + 56891,Wheel 30 x 14 + Tire 30.4 x 14,parecida,foto de producto del paquete 1 (conversación),Verificar diámetros.
+P016,Motor mediano tipo EV3,motor,,"gris, salida naranja",,B0BN28363D,99455,EV3 Medium Servo Motor,parecida,foto de producto del paquete 1 (conversación),Probablemente carcasa sin electrónica: verificar si funciona.
+P017,Conectores naranjas,conector,?,naranja,,B0BN28363D,,,parecida,foto de producto del paquete 1 (conversación),Identificar con foto de cerca.
+P018,Ejes/conectores azul oscuro,conector,?,azul oscuro,,B0BN28363D,,,parecida,foto de producto del paquete 1 (conversación),Identificar con foto de cerca.
