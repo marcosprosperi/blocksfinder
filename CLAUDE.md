@@ -13,3 +13,26 @@ BrickLink / Rebrickable), para saber con qué piezas de LEGO se corresponden.
 ## Idioma
 
 Las conversaciones y la documentación son en español.
+
+## Origen de las piezas
+
+Vienen de estos paquetes comprados en Amazon (ASIN):
+- B0BN28363D
+- B0BZ8JX238
+- B0BYP3XB4R
+
+## Cómo se trabaja
+
+- El usuario saca fotos con **muchas piezas juntas** y las guarda en `fotos/`
+  (o las adjunta en la conversación).
+- Claude identifica cada tipo de pieza en la foto, estima la cantidad y la
+  agrega a `catalogo.csv`.
+- Columnas de `catalogo.csv`:
+  - `id`: identificador propio (P001, P002, ...)
+  - `descripcion`, `tipo` (ladrillo, placa, teja, pendiente, técnica, ...),
+    `medidas` (ej. 2x4), `color`, `cantidad`
+  - `paquete_origen`: ASIN del paquete si se sabe
+  - `lego_part_num` / `lego_nombre`: equivalente LEGO (numeración BrickLink/Rebrickable)
+  - `coincidencia`: `exacta`, `parecida` o `sin_equivalente`
+  - `foto`: archivo de `fotos/` donde aparece
+  - `notas`
