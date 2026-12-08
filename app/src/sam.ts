@@ -10,12 +10,14 @@ import type { Component } from './segment';
 const MODEL_ID = 'Xenova/slimsam-77-uniform';
 /** Parámetros de la separación con IA (medidos con test/evaluar.cjs). */
 const DEFAULTS = {
-  /** Se revisan las manchas más grandes que esta fracción de la mediana… */
-  splitFactor: 0,
+  /** Se revisan con IA las manchas más grandes que esto, en veces el tamaño típico
+   *  de una pieza de la foto (el percentil 25 de las manchas): una pieza sola casi
+   *  nunca lo supera, y la IA a veces corta una pieza en dos… */
+  splitFactor: 1,
   /** …y más grandes que esto, en veces el área mínima de una pieza. */
   minFactor: 0,
   /** Si dos máscaras de la IA tienen puntaje parecido (diferencia menor a esto), se elige la más chica. */
-  tie: 0.1,
+  tie: 0.06,
   /** Una pieza encontrada por la IA tiene que medir al menos esto, en veces el área mínima. */
   minPiece: 1,
   /** Restos sin asignar: área mínima (en veces el área mínima de una pieza)… */
@@ -25,6 +27,11 @@ const DEFAULTS = {
   /** Un pedazo rodeado en esta fracción de su borde por otra pieza (p. ej. el agujero
    *  de un engranaje) se une a esa pieza. 1 = no unir nunca. */
   enclosed: 0.75,
+  /** Un pedazo más chico que esto (en veces el tamaño típico de una pieza de la
+   *  foto: el percentil 25 de las manchas) que toca otra pieza… */
+  smallMerge: 0.25,
+  /** …en al menos esta fracción de su borde, también se une a ella. */
+  smallTouch: 0.2,
 };
 type SamOptions = typeof DEFAULTS;
 /** Las pruebas pueden cambiar los parámetros con globalThis.__BLOCKSFINDER_SAM__. */
@@ -107,6 +114,8 @@ export interface SplitContext {
   minArea: number;
   makeComponent: (pixels: number[], W: number) => Component;
   onProgress?: (msg: string) => void;
+  /** Tamaño típico de una pieza en esta foto (lo calcula splitClusters). */
+  typical?: number;
 }
 
 /** Divide con IA las manchas que parecen ser varias piezas juntas. */
@@ -114,8 +123,8 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
   if (comps.length === 0) return comps;
   const opt = options();
   const areas = comps.map((c) => c.area).sort((a, b) => a - b);
-  const median = areas[areas.length >> 1];
-  const big = new Set(comps.filter((c) => c.area > opt.splitFactor * median && c.area > opt.minFactor * ctx.minArea));
+  ctx = { ...ctx, typical: areas[areas.length >> 2] };
+  const big = new Set(comps.filter((c) => c.area > opt.splitFactor * ctx.typical! && c.area > opt.minFactor * ctx.minArea));
   if (big.size === 0) return comps;
 
   const sam = await loadSam(ctx.onProgress);
@@ -133,11 +142,11 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
 
   // Las funciones de puntos y máscaras están en el procesador de imágenes interno.
   const ip = sam.processor.image_processor ?? sam.processor;
-  const segmentAt = async (x: number, y: number) => {
+  const segmentAt: SegmentAt = async (...pts) => {
     const input_points = ip.reshape_input_points(
-      [[[x, y]]], inputs.original_sizes, inputs.reshaped_input_sizes,
+      [pts], inputs.original_sizes, inputs.reshaped_input_sizes,
     );
-    const input_labels = ip.add_input_labels([[1]], input_points);
+    const input_labels = ip.add_input_labels([pts.map(() => 1)], input_points);
     const out = await sam.model({ ...embeddings, input_points, input_labels });
     const masks = await ip.post_process_masks(
       out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes,
@@ -158,7 +167,7 @@ async function splitOne(
   c: Component,
   ctx: SplitContext,
   opt: SamOptions,
-  segmentAt: (x: number, y: number) => Promise<{ data: Uint8Array; scores: number[] }>,
+  segmentAt: SegmentAt,
 ): Promise<Component[]> {
   const { W, H, minArea } = ctx;
   const x0 = c.x0, y0 = c.y0, bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
@@ -180,7 +189,7 @@ async function splitOne(
     if (best < 0 || bestD < 2.5) break;
     const lx = best % bw, ly = (best / bw) | 0;
 
-    const { data, scores } = await segmentAt(lx + x0, ly + y0);
+    const { data, scores } = await segmentAt([lx + x0, ly + y0]);
     // Elegir la máscara con mejor puntaje; si dos empatan, la más chica.
     const areaOf = (k: number) => {
       let a = 0;
@@ -235,15 +244,18 @@ async function splitOne(
     if (rest.length / ((rx1 - rx0 + 1) * (ry1 - ry0 + 1)) < opt.restFill) continue;
     pieces.push(ctx.makeComponent(rest.map((li) => ((li / bw) | 0) * W + y0 * W + (li % bw) + x0), W));
   }
-  return pieces.length ? mergeEnclosed(pieces, c, ctx, opt.enclosed) : [c];
+  if (!pieces.length) return [c];
+  return mergeEnclosed(pieces, c, ctx, opt);
 }
+
+type SegmentAt = (...pts: [number, number][]) => Promise<{ data: Uint8Array; scores: number[] }>;
 
 /**
  * Une los pedazos que quedaron casi rodeados por otra pieza más grande: la IA a
  * veces marca el agujero de un engranaje o de una viga como si fuera otra pieza.
  */
-function mergeEnclosed(pieces: Component[], blob: Component, ctx: SplitContext, ratio: number): Component[] {
-  if (ratio >= 1 || pieces.length < 2) return pieces;
+function mergeEnclosed(pieces: Component[], blob: Component, ctx: SplitContext, opt: SamOptions): Component[] {
+  if (pieces.length < 2) return pieces;
   const { W, H } = ctx;
   const inBlob = new Set(blob.pixels);
   let list = pieces.slice();
@@ -280,7 +292,9 @@ function mergeEnclosed(pieces: Component[], blob: Component, ctx: SplitContext, 
         total += v;
         if (v > n) { n = v; best = l; }
       }
-      if (best >= 0 && total >= ratio * (total + outside) && list[best].area > list[k].area) {
+      const enclosed = total >= opt.enclosed * (total + outside);
+      const small = list[k].area < opt.smallMerge * (ctx.typical ?? 0) && n >= opt.smallTouch * (total + outside);
+      if (best >= 0 && (enclosed || small) && list[best].area > list[k].area) {
         const merged = ctx.makeComponent([...list[best].pixels, ...list[k].pixels], W);
         list = list.filter((_, q) => q !== k && q !== best).concat([merged]);
         changed = true;

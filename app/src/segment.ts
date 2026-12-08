@@ -70,11 +70,18 @@ export async function segment(img: ImageBitmap, opts: SegmentOptions): Promise<D
   }
   dist = blur3(dist, W, H);
 
+  // Sombras: el fondo más oscuro pero del mismo color (los tres canales bajan
+  // en la misma proporción). Una pieza gris o negra sobre un fondo de color no
+  // cumple eso; sobre un fondo blanco o gris, una pieza oscura queda por debajo
+  // del rango de sombra (más oscura que 0,35 del fondo).
+  const shadow = shadowMask(px, W, H);
+
   let mask: Uint8Array = new Uint8Array(N);
-  for (let i = 0; i < N; i++) mask[i] = dist[i] > opts.threshold ? 1 : 0;
+  for (let i = 0; i < N; i++) mask[i] = dist[i] > opts.threshold && !shadow[i] ? 1 : 0;
   mask = erode(dilate(mask, W, H, 1), W, H, 1); // cierre 3x3
   mask = dilate(erode(mask, W, H, 1), W, H, 1); // apertura 3x3
   mask = fillHoles(mask, W, H); // agujeros de las vigas, engranajes, etc.
+  mask = dropThin(mask, W, H, thinR());
 
   const comps = mergeNearby(components(mask, W, H), mask, W, H, px);
   const minArea = 0.0005 * N;
@@ -232,6 +239,41 @@ function morph(src: Uint8Array, W: number, H: number, r: number, isDilate: boole
 }
 const dilate = (m: Uint8Array, W: number, H: number, r: number) => morph(m, W, H, r, true);
 const erode = (m: Uint8Array, W: number, H: number, r: number) => morph(m, W, H, r, false);
+
+const thinR = () => (globalThis as { __BLOCKSFINDER_SAM__?: { thinR?: number } }).__BLOCKSFINDER_SAM__?.thinR ?? 2;
+
+/**
+ * Saca lo que es más fino que una pieza: líneas de una base cuadriculada,
+ * marcas de una regla, bordes de una sombra. Una apertura de radio r borra
+ * todo lo que mida menos de 2r+1 píxeles de ancho; después se devuelven los
+ * píxeles originales pegados a lo que quedó (bordes y esquinas de las piezas).
+ */
+function dropThin(mask: Uint8Array, W: number, H: number, r: number): Uint8Array {
+  if (r <= 0) return mask;
+  const core = dilate(dilate(erode(mask, W, H, r), W, H, r), W, H, 2);
+  const out = new Uint8Array(mask.length);
+  for (let i = 0; i < mask.length; i++) out[i] = mask[i] & core[i];
+  return out;
+}
+
+/** Píxeles que parecen sombra sobre el fondo local (ver segment). */
+function shadowMask(px: Uint8ClampedArray, W: number, H: number): Uint8Array {
+  const N = W * H;
+  const ch = [0, 1, 2].map((c) => {
+    const v = new Float32Array(N);
+    for (let i = 0; i < N; i++) v[i] = px[i * 4 + c];
+    return v;
+  });
+  const bg = ch.map((v) => localBackground(v, W, H));
+  const out = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = (ch[0][i] + 5) / (bg[0][i] + 5), g = (ch[1][i] + 5) / (bg[1][i] + 5), b = (ch[2][i] + 5) / (bg[2][i] + 5);
+    const m = (r + g + b) / 3;
+    const spread = Math.max(r, g, b) - Math.min(r, g, b);
+    out[i] = m > 0.35 && m < 0.92 && spread < 0.12 * m + 0.04 ? 1 : 0;
+  }
+  return out;
+}
 
 /**
  * Une pedazos de una misma pieza: componentes separadas por 1-2 píxeles

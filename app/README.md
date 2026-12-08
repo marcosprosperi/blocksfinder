@@ -61,9 +61,10 @@ la IA falla, la app sigue con la separación normal.
 
 ## Medir qué tan bien separa las piezas
 
-`test/ejemplo_02.gt.json` tiene marcado a mano el centro de cada una de las 91
-piezas de `fotos/ejemplo_02.jpg`. `test/evaluar.cjs` corre la separación real
-(con Playwright y el servidor de desarrollo) y cuenta:
+`test/ejemplo_0N.gt.json` tiene marcado a mano el centro de cada pieza de
+`fotos/ejemplo_0N.jpg` (01: 15 piezas sobre madera, 02: 91 piezas sobre madera,
+03: 20 piezas sobre una base de corte cuadriculada). `test/evaluar.cjs` corre la
+separación real (con Playwright y el servidor de desarrollo) y cuenta:
 
 - **bien**: piezas que quedaron solas en un recorte;
 - **juntas**: piezas que quedaron en el mismo recorte que otra;
@@ -78,4 +79,22 @@ node test/evaluar.cjs test/ejemplo_02.gt.json /tmp/salida.json 1 <carpeta-modelo
 `<carpeta-modelos>` tiene la misma estructura que `/hf/...` y `/ort/...` del
 Worker (los archivos del modelo y del motor bajados a disco). El último
 argumento cambia los parámetros de `DEFAULTS` en `src/sam.ts` sin tocar el
-código. Con los valores actuales: 84 bien, 4 juntas, 3 perdidas, 9 sobrantes.
+código (también acepta `threshold`, la sensibilidad, y `thinR`).
+
+Con los valores actuales (bien / juntas / perdidas / sobrantes):
+
+| Foto | Sin IA | Con IA |
+|---|---|---|
+| 01 (15 piezas) | 12 / 2 / 1 / 3 | 14 / 0 / 1 / 4-6 |
+| 02 (91 piezas) | 19 / 72 / 0 / 0 | 82 / 9 / 0 / 10-11 |
+| 03 (20 piezas) | 17 / 3 / 0 / 1 | 20 / 0 / 0 / 3 |
+
+Qué hace la separación (`src/segment.ts` y `src/sam.ts`), en orden:
+
+1. Diferencia de color con el fondo local (umbral 17).
+2. Saca las **sombras**: zonas donde el fondo se oscurece pero mantiene su color.
+3. Saca lo **fino** (líneas de una base cuadriculada, marcas de una regla).
+4. La IA revisa solo las manchas más grandes que una pieza típica de la foto: en
+   una pieza sola la IA a veces la corta en dos.
+5. Los pedazos chicos o rodeados por otra pieza (agujeros, un brazo de un
+   conector) se unen a la pieza que tocan.

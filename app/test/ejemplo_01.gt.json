@@ -1,0 +1,68 @@
+{
+ "foto": "fotos/ejemplo_01.jpg",
+ "nota": "Centro aproximado de cada pieza, en coordenadas de la imagen de trabajo (lado mayor = 1000 px). Marcado a mano: 15 piezas.",
+ "ancho": 1000,
+ "alto": 562,
+ "piezas": [
+  [
+   150,
+   250
+  ],
+  [
+   600,
+   75
+  ],
+  [
+   290,
+   200
+  ],
+  [
+   418,
+   190
+  ],
+  [
+   470,
+   200
+  ],
+  [
+   603,
+   208
+  ],
+  [
+   490,
+   272
+  ],
+  [
+   612,
+   280
+  ],
+  [
+   728,
+   188
+  ],
+  [
+   730,
+   360
+  ],
+  [
+   300,
+   320
+  ],
+  [
+   365,
+   320
+  ],
+  [
+   243,
+   375
+  ],
+  [
+   395,
+   400
+  ],
+  [
+   485,
+   350
+  ]
+ ]
+}

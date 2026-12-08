@@ -33,7 +33,7 @@ const path = require('path');
     const blob = await (await fetch('/__foto__')).blob();
     const img = await seg.loadImage(blob);
     let aiError = null;
-    const dets = await seg.segment(img, { threshold: 20, ai: useAi, debug: true, onAiError: (e) => (aiError = String(e)) });
+    const dets = await seg.segment(img, { threshold: JSON.parse(samOpts).threshold ?? 17, ai: useAi, debug: true, onAiError: (e) => (aiError = String(e)) });
     return { aiError, W: dets[0]?.debug.W, H: dets[0]?.debug.H, dets: dets.map((d) => d.debug.pixels) };
   }, [ai === '1', samOpts]);
   const secs = (Date.now() - t0) / 1000;

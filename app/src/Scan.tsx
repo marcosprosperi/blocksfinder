@@ -21,7 +21,7 @@ interface Review {
 // Diferencia mínima con el fondo para que un punto cuente como pieza. Medido con
 // fotos reales: más bajo junta piezas por las sombras, más alto pierde las grises
 // claras y parte piezas. 20 anda bien en todas las probadas.
-const THRESHOLD = 20;
+const THRESHOLD = 17;
 
 export default function Scan({ onSaved }: { onSaved: () => void }) {
   const cameraRef = useRef<HTMLInputElement>(null);
