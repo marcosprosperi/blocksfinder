@@ -58,3 +58,24 @@ habla con este sitio; Cloudflare los guarda en caché. Los `.wasm` del motor
 superan los 25 MB que acepta Cloudflare por archivo estático, por eso
 `vite.config.ts` los saca del build. Si
 la IA falla, la app sigue con la separación normal.
+
+## Medir qué tan bien separa las piezas
+
+`test/ejemplo_02.gt.json` tiene marcado a mano el centro de cada una de las 91
+piezas de `fotos/ejemplo_02.jpg`. `test/evaluar.cjs` corre la separación real
+(con Playwright y el servidor de desarrollo) y cuenta:
+
+- **bien**: piezas que quedaron solas en un recorte;
+- **juntas**: piezas que quedaron en el mismo recorte que otra;
+- **perdidas**: piezas sin recorte;
+- **sobrantes**: recortes que no tienen ninguna pieza (pedazos, sombras).
+
+```
+npx vite --port 5173 &
+node test/evaluar.cjs test/ejemplo_02.gt.json /tmp/salida.json 1 <carpeta-modelos> '{"tie":0.1}'
+```
+
+`<carpeta-modelos>` tiene la misma estructura que `/hf/...` y `/ort/...` del
+Worker (los archivos del modelo y del motor bajados a disco). El último
+argumento cambia los parámetros de `DEFAULTS` en `src/sam.ts` sin tocar el
+código. Con los valores actuales: 84 bien, 4 juntas, 3 perdidas, 9 sobrantes.

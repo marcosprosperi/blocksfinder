@@ -17,6 +17,8 @@ export interface Detection {
   thumb: string;
   /** Color sugerido según los píxeles de la pieza. */
   color: PieceColor;
+  /** Solo en pruebas: píxeles de la pieza en la imagen de trabajo. */
+  debug?: { W: number; H: number; pixels: number[] };
 }
 
 export interface SegmentOptions {
@@ -27,6 +29,8 @@ export interface SegmentOptions {
   onProgress?: (msg: string) => void;
   /** Se llama si la IA falla; se sigue sin ella. */
   onAiError?: (err: unknown) => void;
+  /** Pruebas: incluir los píxeles de cada pieza en el resultado. */
+  debug?: boolean;
 }
 
 const WORK_SIZE = 1000; // lado mayor de la imagen de trabajo
@@ -108,6 +112,7 @@ export async function segment(img: ImageBitmap, opts: SegmentOptions): Promise<D
       blob: await crop(img, box, 640, 'blob', cut),
       thumb: await crop(img, box, 160, 'dataurl', cut),
       color: nearestColor(r, g, b),
+      ...(opts.debug ? { debug: { W, H, pixels: c.pixels } } : {}),
     });
   }
   // Ordenar de arriba a abajo y de izquierda a derecha.

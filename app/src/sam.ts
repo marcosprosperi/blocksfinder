@@ -8,6 +8,29 @@
 import type { Component } from './segment';
 
 const MODEL_ID = 'Xenova/slimsam-77-uniform';
+/** Parámetros de la separación con IA (medidos con test/evaluar.cjs). */
+const DEFAULTS = {
+  /** Se revisan las manchas más grandes que esta fracción de la mediana… */
+  splitFactor: 0,
+  /** …y más grandes que esto, en veces el área mínima de una pieza. */
+  minFactor: 0,
+  /** Si dos máscaras de la IA tienen puntaje parecido (diferencia menor a esto), se elige la más chica. */
+  tie: 0.1,
+  /** Una pieza encontrada por la IA tiene que medir al menos esto, en veces el área mínima. */
+  minPiece: 1,
+  /** Restos sin asignar: área mínima (en veces el área mínima de una pieza)… */
+  restMin: 1,
+  /** …y qué tanto llenan su recuadro (0-1); los bordes sueltos llenan poco. */
+  restFill: 0,
+  /** Un pedazo rodeado en esta fracción de su borde por otra pieza (p. ej. el agujero
+   *  de un engranaje) se une a esa pieza. 1 = no unir nunca. */
+  enclosed: 0.75,
+};
+type SamOptions = typeof DEFAULTS;
+/** Las pruebas pueden cambiar los parámetros con globalThis.__BLOCKSFINDER_SAM__. */
+function options(): SamOptions {
+  return { ...DEFAULTS, ...((globalThis as { __BLOCKSFINDER_SAM__?: Partial<SamOptions> }).__BLOCKSFINDER_SAM__ ?? {}) };
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface Sam {
@@ -89,9 +112,10 @@ export interface SplitContext {
 /** Divide con IA las manchas que parecen ser varias piezas juntas. */
 export async function splitClusters(comps: Component[], ctx: SplitContext): Promise<Component[]> {
   if (comps.length === 0) return comps;
+  const opt = options();
   const areas = comps.map((c) => c.area).sort((a, b) => a - b);
   const median = areas[areas.length >> 1];
-  const big = new Set(comps.filter((c) => c.area > 1.6 * median && c.area > 3 * ctx.minArea));
+  const big = new Set(comps.filter((c) => c.area > opt.splitFactor * median && c.area > opt.minFactor * ctx.minArea));
   if (big.size === 0) return comps;
 
   const sam = await loadSam(ctx.onProgress);
@@ -125,7 +149,7 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
   let n = 0;
   for (const c of big) {
     ctx.onProgress?.(`Separando piezas juntas con IA… (${++n} de ${big.size})`);
-    result.push(...(await step('separar piezas', () => splitOne(c, ctx, segmentAt))));
+    result.push(...(await step('separar piezas', () => splitOne(c, ctx, opt, segmentAt))));
   }
   return result;
 }
@@ -133,6 +157,7 @@ export async function splitClusters(comps: Component[], ctx: SplitContext): Prom
 async function splitOne(
   c: Component,
   ctx: SplitContext,
+  opt: SamOptions,
   segmentAt: (x: number, y: number) => Promise<{ data: Uint8Array; scores: number[] }>,
 ): Promise<Component[]> {
   const { W, H, minArea } = ctx;
@@ -164,7 +189,7 @@ async function splitOne(
       return a;
     };
     const opts = scores.map((s, k) => ({ k, s, a: areaOf(k) })).filter((o) => o.a > 0);
-    opts.sort((p, q) => (Math.abs(p.s - q.s) < 0.03 ? p.a - q.a : q.s - p.s));
+    opts.sort((p, q) => (Math.abs(p.s - q.s) < opt.tie ? p.a - q.a : q.s - p.s));
     const k = opts[0]?.k;
 
     const pixels: number[] = [];
@@ -175,13 +200,15 @@ async function splitOne(
           if (uncovered[li] && data[k * plane + (y + y0) * W + x + x0]) pixels.push((y + y0) * W + x + x0);
         }
     }
-    if (pixels.length < minArea * 0.5) {
+    if (pixels.length < minArea * opt.minPiece) {
       // La IA no encontró una pieza acá: tapar un poco alrededor del punto y seguir.
       for (let y = Math.max(0, ly - 4); y <= Math.min(bh - 1, ly + 4); y++)
         for (let x = Math.max(0, lx - 4); x <= Math.min(bw - 1, lx + 4); x++) uncovered[y * bw + x] = 0;
       continue;
     }
-    pieces.push(ctx.makeComponent(pixels, W));
+    const filled = fillLocalHoles(pixels, inC, W, x0, y0, bw, bh);
+    pieces.push(ctx.makeComponent(filled, W));
+    pixels.push(...filled.filter((i) => uncovered[(((i / W) | 0) - y0) * bw + (i % W) - x0]));
     // Sacar la pieza (con un borde de 1 px) de lo que falta cubrir.
     for (const i of pixels) {
       const x = (i % W) - x0, y = ((i / W) | 0) - y0;
@@ -193,11 +220,75 @@ async function splitOne(
     }
   }
 
-  // Lo que quedó sin cubrir y es grande, se agrega como está para no perderlo.
-  for (const rest of localComponents(uncovered, bw, bh)) {
-    if (rest.length >= minArea) pieces.push(ctx.makeComponent(rest.map((li) => ((li / bw) | 0) * W + y0 * W + (li % bw) + x0), W));
+  // Lo que quedó sin cubrir: se agrega si tiene forma de pieza (compacto y no
+  // muy chico); los bordes sueltos entre piezas se descartan.
+  for (const rest of localComponents(openLocal(uncovered, bw, bh, 2), bw, bh)) {
+    if (rest.length < minArea * opt.restMin) continue;
+    let rx0 = bw, ry0 = bh, rx1 = 0, ry1 = 0;
+    for (const li of rest) {
+      const x = li % bw, y = (li / bw) | 0;
+      if (x < rx0) rx0 = x;
+      if (x > rx1) rx1 = x;
+      if (y < ry0) ry0 = y;
+      if (y > ry1) ry1 = y;
+    }
+    if (rest.length / ((rx1 - rx0 + 1) * (ry1 - ry0 + 1)) < opt.restFill) continue;
+    pieces.push(ctx.makeComponent(rest.map((li) => ((li / bw) | 0) * W + y0 * W + (li % bw) + x0), W));
   }
-  return pieces.length ? pieces : [c];
+  return pieces.length ? mergeEnclosed(pieces, c, ctx, opt.enclosed) : [c];
+}
+
+/**
+ * Une los pedazos que quedaron casi rodeados por otra pieza más grande: la IA a
+ * veces marca el agujero de un engranaje o de una viga como si fuera otra pieza.
+ */
+function mergeEnclosed(pieces: Component[], blob: Component, ctx: SplitContext, ratio: number): Component[] {
+  if (ratio >= 1 || pieces.length < 2) return pieces;
+  const { W, H } = ctx;
+  const inBlob = new Set(blob.pixels);
+  let list = pieces.slice();
+  for (let changed = true; changed && list.length > 1; ) {
+    changed = false;
+    const label = new Map<number, number>();
+    list.forEach((p, k) => p.pixels.forEach((i) => label.set(i, k)));
+    // De chico a grande, así un agujero se une antes que la pieza que lo rodea.
+    const order = list.map((_, k) => k).sort((a, b) => list[a].area - list[b].area);
+    for (const k of order) {
+      const own = new Set(list[k].pixels);
+      const ring = new Set<number>();
+      for (const i of list[k].pixels) {
+        const x = i % W, y = (i / W) | 0;
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) {
+            const xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+            const j = yy * W + xx;
+            if (!own.has(j)) ring.add(j);
+          }
+      }
+      const count = new Map<number, number>();
+      for (const j of ring) {
+        const l = label.get(j);
+        if (l !== undefined) count.set(l, (count.get(l) ?? 0) + 1);
+      }
+      // Rodeado por otras piezas (una o varias): se une a la que más toca.
+      // Lo que es de la mancha pero no quedó en ninguna pieza (el borde de 1 px
+      // entre piezas) no cuenta; lo de afuera de la mancha es fondo.
+      let best = -1, n = 0, total = 0, outside = 0;
+      for (const j of ring) if (!inBlob.has(j)) outside++;
+      for (const [l, v] of count) {
+        total += v;
+        if (v > n) { n = v; best = l; }
+      }
+      if (best >= 0 && total >= ratio * (total + outside) && list[best].area > list[k].area) {
+        const merged = ctx.makeComponent([...list[best].pixels, ...list[k].pixels], W);
+        list = list.filter((_, q) => q !== k && q !== best).concat([merged]);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return list;
 }
 
 /** Distancia aproximada al borde (chamfer 3-4) dentro de una máscara. */
@@ -245,4 +336,46 @@ function localComponents(mask: Uint8Array, w: number, h: number): number[][] {
     out.push(list);
   }
   return out;
+}
+
+/** Rellena los agujeros de una pieza (dentro de su mancha original). */
+function fillLocalHoles(pixels: number[], inC: Uint8Array, W: number, x0: number, y0: number, bw: number, bh: number): number[] {
+  const m = new Uint8Array(bw * bh);
+  for (const i of pixels) m[(((i / W) | 0) - y0) * bw + (i % W) - x0] = 1;
+  const outside = new Uint8Array(bw * bh);
+  const stack: number[] = [];
+  const seed = (j: number) => { if (!m[j] && !outside[j]) { outside[j] = 1; stack.push(j); } };
+  for (let x = 0; x < bw; x++) { seed(x); seed((bh - 1) * bw + x); }
+  for (let y = 0; y < bh; y++) { seed(y * bw); seed(y * bw + bw - 1); }
+  while (stack.length) {
+    const j = stack.pop()!;
+    const x = j % bw, y = (j / bw) | 0;
+    if (x > 0) seed(j - 1);
+    if (x < bw - 1) seed(j + 1);
+    if (y > 0) seed(j - bw);
+    if (y < bh - 1) seed(j + bw);
+  }
+  const out: number[] = [];
+  for (let j = 0; j < m.length; j++) if ((m[j] || !outside[j]) && inC[j]) out.push((((j / bw) | 0) + y0) * W + (j % bw) + x0);
+  return out;
+}
+
+/** Apertura (erosión + dilatación) con un cuadrado de lado 2r+1. */
+function openLocal(m: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const pass = (src: Uint8Array, keep: number) => {
+    const out = new Uint8Array(src.length);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let v = 1 - keep;
+        for (let dy = -r; dy <= r && v !== keep; dy++)
+          for (let dx = -r; dx <= r && v !== keep; dx++) {
+            const xx = x + dx, yy = y + dy;
+            const s = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[yy * w + xx];
+            if (s === keep) v = keep;
+          }
+        out[y * w + x] = v;
+      }
+    return out;
+  };
+  return pass(pass(m, 0), 1);
 }
